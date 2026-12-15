@@ -22,6 +22,9 @@ jobs:
       # once tests exist, replace this with `dotnet test` - a red gate must block pack/login/push.
       - name: Build
         run: dotnet build Pooshit.AspNetCore.Services.sln -c Release
+      - name: Test
+        run: dotnet test Pooshit.AspNetCore.Services.Tests/Pooshit.AspNetCore.Services.Tests.csproj -c Release --no-build
+
       - name: Pack
         run: dotnet pack Pooshit.AspNetCore.Services/Pooshit.AspNetCore.Services.csproj -c Release -p:Version=${{ steps.ver.outputs.version }} -p:ContinuousIntegrationBuild=true -o "${{ runner.temp }}/pkg"
       - name: NuGet login (OIDC -> short-lived key)   # must stay directly before push; the key is ~1h and single-use

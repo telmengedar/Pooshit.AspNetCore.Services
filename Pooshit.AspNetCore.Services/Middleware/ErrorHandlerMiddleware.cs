@@ -35,7 +35,8 @@ namespace Pooshit.AspNetCore.Services.Middleware {
                 if(e is AggregateException)
                     e = e.InnerException ?? e;
 
-                if (!context.Response.HasStarted) {
+                bool responseStarted = context.Response.HasStarted;
+                if (!responseStarted) {
                     context.Response.Headers.TryAdd("Access-Control-Allow-Origin", "*");
                     context.Response.Headers.TryAdd("Access-Control-Allow-Methods", "GET,POST,PUT,PATCH,DELETE,OPTIONS");
                     context.Response.Headers.TryAdd("Access-Control-Allow-Headers", "authorization,content-type");
@@ -43,7 +44,10 @@ namespace Pooshit.AspNetCore.Services.Middleware {
                     
                 }
 
-                await errorhandlers.HandleError(e, context.Response, !context.Response.HasStarted);
+                await errorhandlers.HandleError(e, context.Response, !responseStarted);
+
+                if (responseStarted)
+                    context.Abort();
             }
         }
     }

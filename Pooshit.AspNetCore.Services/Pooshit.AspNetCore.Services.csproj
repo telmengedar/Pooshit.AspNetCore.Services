@@ -4,7 +4,7 @@
     <TargetFramework>net8.0</TargetFramework>
     <Description>Middlewares, Filters and several other routines used in all Pooshit Asp Net Core Services</Description>
     <!-- single version source: the publish workflow overrides this via -p:Version from the git tag -->
-    <Version>0.6.17-preview</Version>
+    <Version>0.6.18-preview</Version>
     <PackageTags>Asp, Mvc, Middleware, Formatter</PackageTags>
     <Authors>Toni Gottschall</Authors>
     <LangVersion>default</LangVersion>

@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
 using Pooshit.AspNetCore.Services.Errors.Exceptions;
 
@@ -11,10 +10,6 @@ namespace Pooshit.AspNetCore.Services.Loggers;
 /// logger for mamgo log output
 /// </summary>
 public class JsonTaskLogger : ILogger {
-    static readonly Queue<Dictionary<string, object>> messages = new();
-    static readonly object taskLock = new();
-    static Task logTask;
-    
     static readonly string[] levels = ["DEBUG", "DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL", "DEFAULT"];
     readonly string category;
     
@@ -26,24 +21,8 @@ public class JsonTaskLogger : ILogger {
         this.category = category.Split('.').LastOrDefault();
     }
 
-    static Task LogTask() {
-        while (true) {
-            lock (taskLock) {
-                if (!messages.TryDequeue(out Dictionary<string, object> message)) {
-                    logTask = null;
-                    return Task.CompletedTask;
-                }
-
-                Console.WriteLine(Json.Json.WriteString(message));
-            }
-        }
-    }
-
     static void LogMessage(Dictionary<string, object> message) {
-        lock (taskLock) {
-            messages.Enqueue(message);
-            logTask ??= LogTask();
-        }
+        Console.WriteLine(Json.Json.WriteString(message));
     }
     
     /// <inheritdoc />

@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Http;
 using Pooshit.AspNetCore.Services.Errors;
+using Pooshit.AspNetCore.Services.Extensions;
 
 namespace Pooshit.AspNetCore.Services.Middleware {
     
@@ -34,6 +35,7 @@ namespace Pooshit.AspNetCore.Services.Middleware {
             catch(Exception e) {
                 if(e is AggregateException)
                     e = e.InnerException ?? e;
+                e = e.FindRejection() ?? e;
 
                 bool responseStarted = context.Response.HasStarted;
                 if (!responseStarted) {

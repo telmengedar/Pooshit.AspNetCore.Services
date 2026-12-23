@@ -44,4 +44,9 @@ public static class DefaultErrorCodes {
     /// out of memory
     /// </summary>
     public const string OOM = "system_oom";
+
+    /// <summary>
+    /// the server rejected the request
+    /// </summary>
+    public const string RequestRejected = "request_rejected";
 }

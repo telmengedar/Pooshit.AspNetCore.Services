@@ -1,4 +1,6 @@
-﻿using Microsoft.Extensions.DependencyInjection;
+﻿using System;
+using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.DependencyInjection;
 using Pooshit.AspNetCore.Services.Errors;
 using Pooshit.AspNetCore.Services.Errors.Handlers;
 
@@ -21,6 +23,20 @@ public static class ErrorExtensions {
         services.AddSingleton<IErrorHandler, DataNotFoundHandler>();
         services.AddSingleton<IErrorHandler, PropertyNotFoundHandler>();
         services.AddSingleton<IErrorHandler, OOMExceptionHandler>();
+        services.AddSingleton<IErrorHandler, RejectedRequestHandler>();
         return services;
+    }
+
+    /// <summary>
+    /// finds the server rejection an exception is or carries in its inner exception chain
+    /// </summary>
+    /// <param name="error">exception to inspect</param>
+    /// <returns>the rejection or null if the exception contains none</returns>
+    public static BadHttpRequestException FindRejection(this Exception error) {
+        for (Exception current = error; current != null; current = current.InnerException)
+            if (current is BadHttpRequestException rejection)
+                return rejection;
+
+        return null;
     }
 }

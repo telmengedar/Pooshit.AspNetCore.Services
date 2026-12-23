@@ -11,21 +11,70 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Server.Kestrel.Core;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Moq;
 using Pooshit.AspNetCore.Services.Errors;
+using Pooshit.AspNetCore.Services.Extensions;
+using Pooshit.AspNetCore.Services.Formatters;
 using Pooshit.AspNetCore.Services.Middleware;
 
 namespace Pooshit.AspNetCore.Services.Tests;
 
 static class TestSetup {
-    internal static async Task<WebApplication> CreateServer(IErrorHandlerCollection handlers, RequestDelegate next) {
-        WebApplicationBuilder builder = WebApplication.CreateSlimBuilder(new WebApplicationOptions { Args = Array.Empty<string>() });
-        builder.Logging.ClearProviders();
-        builder.WebHost.ConfigureKestrel(options => options.Listen(IPAddress.Loopback, 0, listen => listen.Protocols = HttpProtocols.Http1));
-        WebApplication server = builder.Build();
+    internal static async Task<WebApplication> CreateServer(IErrorHandlerCollection handlers, RequestDelegate next, long? bodyLimit = null) {
+        WebApplication server = CreateBuilder(bodyLimit).Build();
         ErrorHandlerMiddleware middleware = new(handlers, next);
         server.Run(middleware.Invoke);
         await server.StartAsync();
         return server;
+    }
+
+    internal static async Task<WebApplication> CreateApiServer(JsonInputFormatter formatter, ILoggerProvider logging = null, long? bodyLimit = null) {
+        WebApplicationBuilder builder = CreateBuilder(bodyLimit);
+        if (logging != null)
+            builder.Logging.AddProvider(logging);
+        builder.Services.AddErrorHandlers();
+        builder.Services.AddControllers(options => options.InputFormatters.Insert(0, formatter))
+               .AddApplicationPart(typeof(TestSetup).Assembly);
+        WebApplication server = builder.Build();
+        server.UseMiddleware<ErrorHandlerMiddleware>();
+        server.MapControllers();
+        await server.StartAsync();
+        return server;
+    }
+
+    internal static ServiceProvider CreateDefaultHandlers(ILoggerProvider logging, Action<IServiceCollection> configure = null) {
+        ServiceCollection services = new();
+        services.AddLogging(builder => builder.AddProvider(logging));
+        services.AddErrorHandlers();
+        configure?.Invoke(services);
+        return services.BuildServiceProvider();
+    }
+
+    internal static Mock<ILogger> CreateLog(out ILoggerProvider provider) {
+        Mock<ILogger> log = new();
+        log.Setup(logger => logger.IsEnabled(It.IsAny<LogLevel>())).Returns(true);
+        Mock<ILoggerProvider> source = new();
+        source.Setup(factory => factory.CreateLogger(It.IsAny<string>())).Returns(log.Object);
+        provider = source.Object;
+        return log;
+    }
+
+    internal static (LogLevel Level, string Message, Exception Error)[] Problems(Mock<ILogger> log) {
+        return log.Invocations
+                  .Where(invocation => invocation.Method.Name == nameof(ILogger.Log) && (LogLevel)invocation.Arguments[0] >= LogLevel.Warning)
+                  .Select(invocation => ((LogLevel)invocation.Arguments[0], invocation.Arguments[2].ToString(), (Exception)invocation.Arguments[3]))
+                  .ToArray();
+    }
+
+    static WebApplicationBuilder CreateBuilder(long? bodyLimit) {
+        WebApplicationBuilder builder = WebApplication.CreateSlimBuilder(new WebApplicationOptions { Args = Array.Empty<string>() });
+        builder.Logging.ClearProviders();
+        builder.WebHost.ConfigureKestrel(options => {
+            options.Listen(IPAddress.Loopback, 0, listen => listen.Protocols = HttpProtocols.Http1);
+            if (bodyLimit.HasValue)
+                options.Limits.MaxRequestBodySize = bodyLimit;
+        });
+        return builder;
     }
 
     internal static HttpClient CreateClient(WebApplication server) {

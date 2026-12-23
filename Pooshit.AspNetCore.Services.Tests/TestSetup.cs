@@ -8,6 +8,7 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Hosting.Server;
 using Microsoft.AspNetCore.Hosting.Server.Features;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Server.Kestrel.Core;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -28,12 +29,17 @@ static class TestSetup {
         return server;
     }
 
-    internal static async Task<WebApplication> CreateApiServer(JsonInputFormatter formatter, ILoggerProvider logging = null, long? bodyLimit = null) {
+    internal static async Task<WebApplication> CreateApiServer(JsonInputFormatter formatter, IBodyReceiver receiver = null, ILoggerProvider logging = null,
+                                                               long? bodyLimit = null, Action<MvcOptions> configure = null) {
         WebApplicationBuilder builder = CreateBuilder(bodyLimit);
         if (logging != null)
             builder.Logging.AddProvider(logging);
         builder.Services.AddErrorHandlers();
-        builder.Services.AddControllers(options => options.InputFormatters.Insert(0, formatter))
+        builder.Services.AddSingleton(receiver ?? Mock.Of<IBodyReceiver>());
+        builder.Services.AddControllers(options => {
+                   options.InputFormatters.Insert(0, formatter);
+                   configure?.Invoke(options);
+               })
                .AddApplicationPart(typeof(TestSetup).Assembly);
         WebApplication server = builder.Build();
         server.UseMiddleware<ErrorHandlerMiddleware>();

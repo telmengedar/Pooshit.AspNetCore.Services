@@ -24,6 +24,7 @@ public static class ErrorExtensions {
         services.AddSingleton<IErrorHandler, PropertyNotFoundHandler>();
         services.AddSingleton<IErrorHandler, OOMExceptionHandler>();
         services.AddSingleton<IErrorHandler, RejectedRequestHandler>();
+        services.AddSingleton<IErrorHandler, RequestBodyHandler>();
         return services;
     }
 

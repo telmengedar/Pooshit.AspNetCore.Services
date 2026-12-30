@@ -19,7 +19,7 @@
   
   <ItemGroup>
     <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" Version="8.0.1" />
-    <PackageReference Include="Pooshit.Json" Version="0.3.40-preview" />
+    <PackageReference Include="Pooshit.Json" Version="0.9.1-preview.1" />
     <PackageReference Include="System.Linq.Async" Version="7.0.1" />
   </ItemGroup>
 

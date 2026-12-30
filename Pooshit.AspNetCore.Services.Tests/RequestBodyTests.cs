@@ -54,6 +54,27 @@ public class RequestBodyTests {
         }
     }
 
+    /// <summary>a body nested too deeply to be read is the client's error</summary>
+    /// <returns>task of the test run</returns>
+    [Test, Parallelizable]
+    public async Task Post_TooDeeplyNestedBody_Answers400BadParameter() {
+        const int DEPTH = 100_000;
+        string body = "{\"unknown\":" + new string('[', DEPTH) + new string(']', DEPTH) + "}";
+        foreach (bool async in new[] { false, true }) {
+            Mock<IBodyReceiver> receiver = new();
+            await using WebApplication server = await TestSetup.CreateApiServer(new JsonInputFormatter { Async = async }, receiver.Object);
+            using HttpClient client = TestSetup.CreateClient(server);
+
+            using HttpResponseMessage response = await client.PostAsync("api/object", JsonBody(body));
+            ErrorResponse result = Json.Json.Read<ErrorResponse>(await response.Content.ReadAsStringAsync());
+
+            Assert.That(response.StatusCode, Is.EqualTo(HttpStatusCode.BadRequest), $"async: {async}");
+            Assert.That(result.Code, Is.EqualTo(DefaultErrorCodes.BadParameter));
+            Assert.That(result.Text, Is.EqualTo("The request body could not be read"));
+            receiver.Verify(r => r.Receive(It.IsAny<object>()), Times.Never);
+        }
+    }
+
     /// <summary>an unreadable body never reaches an action without api controller behaviour</summary>
     /// <returns>task of the test run</returns>
     [Test, Parallelizable]

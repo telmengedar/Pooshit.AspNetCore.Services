@@ -21,11 +21,11 @@ public class HttpResponseOutputFormatter : OutputFormatter {
     readonly HashSet<string> defaultheaders= [
                                                  ..new[] {
                                                              "Access-Control-Allow-Origin",
+                                                             "Content-Length",
                                                              "Transfer-Encoding",
                                                              "Date",
                                                              "Etag",
                                                              "Keep-Alive",
-                                                             "Last-Modified",
                                                              "Server"
                                                          }
                                              ];
@@ -52,18 +52,33 @@ public class HttpResponseOutputFormatter : OutputFormatter {
         using HttpResponseMessage httpresponse = (HttpResponseMessage) context.Object;
         context.HttpContext.Response.StatusCode = (int)httpresponse.StatusCode;
 
+        string[] addedcontentheaders = httpresponse.Content.Headers.Select(header => header.Key)
+                                                   .Where(name => !context.HttpContext.Response.Headers.ContainsKey(name))
+                                                   .ToArray();
+
         if (httpresponse.Content.Headers.ContentType != null)
             // this somehow crashes if content is null
             context.HttpContext.Response.ContentType = httpresponse.Content.Headers.ContentType.ToString();
 
-        //context.HttpContext.Response.Headers.Clear();
-        foreach (KeyValuePair<string, IEnumerable<string>> header in httpresponse.Headers) {
+        foreach (KeyValuePair<string, IEnumerable<string>> header in httpresponse.Headers.Concat(httpresponse.Content.Headers.Where(IsSendable))) {
             if (defaultheaders.Contains(header.Key) || context.HttpContext.Response.Headers.ContainsKey(header.Key))
                 continue;
             context.HttpContext.Response.Headers[header.Key]= header.Value.ToArray();
         }
 
-        if (httpresponse.StatusCode != HttpStatusCode.NoContent)
-            await httpresponse.Content.CopyToAsync(context.HttpContext.Response.Body);
+        if (httpresponse.StatusCode != HttpStatusCode.NoContent) {
+            try {
+                await httpresponse.Content.CopyToAsync(context.HttpContext.Response.Body);
+            }
+            catch when (!context.HttpContext.Response.HasStarted) {
+                foreach (string name in addedcontentheaders)
+                    context.HttpContext.Response.Headers.Remove(name);
+                throw;
+            }
+        }
+    }
+
+    static bool IsSendable(KeyValuePair<string, IEnumerable<string>> header) {
+        return header.Value.All(value => value.All(character => character is >= ' ' and <= '~'));
     }
 }

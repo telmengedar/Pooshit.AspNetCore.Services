@@ -20,12 +20,14 @@ public class ErrorHandlerMiddlewareTests {
     /// <summary>A failure before response start retains the complete error response.</summary>
     [Test, Parallelizable]
     public async Task Invoke_ResponseNotStarted_PreservesCompleteErrorResponse() {
-        InvalidOperationException error = new("request failed");
+        InvalidOperationException error = new("outermarker", new IOException("innermarker"));
+        string traceId = null;
         Mock<ILogger<ErrorHandlerCollection>> logger = new();
         bool responseStarted = true;
         ErrorHandlerCollection handlers = new(logger.Object, Array.Empty<IErrorHandler>());
         await using WebApplication server = await TestSetup.CreateServer(handlers, context => {
             responseStarted = context.Response.HasStarted;
+            traceId = context.TraceIdentifier;
             throw error;
         });
         using HttpClient client = TestSetup.CreateClient(server);
@@ -39,8 +41,12 @@ public class ErrorHandlerMiddlewareTests {
         Assert.That(response.Content.Headers.ContentType.MediaType, Is.EqualTo("application/json"));
         Assert.That(response.Headers.GetValues("Access-Control-Allow-Origin"), Is.EqualTo(new[] { "*" }));
         Assert.That(result.Code, Is.EqualTo(DefaultErrorCodes.Unhandled));
-        Assert.That(result.Text, Is.EqualTo(error.Message));
+        Assert.That(traceId, Is.Not.Empty);
+        Assert.That(result.Text, Is.EqualTo($"An unexpected error occurred. Error id: {traceId}"));
+        Assert.That(body, Does.Not.Contain("outermarker").And.Not.Contain("innermarker").And.Not.Contain(nameof(InvalidOperationException)));
         VerifyErrorLoggedOnce(logger, error);
+        logger.Verify(log => log.Log(LogLevel.Error, It.IsAny<EventId>(), It.Is<It.IsAnyType>((state, _) => state.ToString().Contains(traceId)), error,
+                                    It.IsAny<Func<It.IsAnyType, Exception, string>>()), Times.Once);
     }
 
     /// <summary>A failure after a flushed prefix leaves the HTTP body incomplete.</summary>

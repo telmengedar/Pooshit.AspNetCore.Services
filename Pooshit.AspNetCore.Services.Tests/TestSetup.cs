@@ -12,6 +12,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Server.Kestrel.Core;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 using Moq;
 using Pooshit.AspNetCore.Services.Errors;
 using Pooshit.AspNetCore.Services.Extensions;
@@ -44,6 +45,34 @@ static class TestSetup {
         WebApplication server = builder.Build();
         server.UseMiddleware<ErrorHandlerMiddleware>();
         server.MapControllers();
+        await server.StartAsync();
+        return server;
+    }
+
+    internal static async Task<WebApplication> CreateGatewayServer(HttpResponseMessage answer, Action<HttpResponse> prepare = null,
+                                                                   ILoggerProvider logging = null) {
+        WebApplicationBuilder builder = CreateBuilder(null);
+        if (logging != null)
+            builder.Logging.AddProvider(logging);
+        builder.Services.AddErrorHandlers();
+        builder.Services.AddSingleton(Mock.Of<IUpstream>(upstream => upstream.Read() == answer));
+        builder.Services.AddSingleton<IConfigureOptions<MvcOptions>, MvcConfiguration>();
+        builder.Services.AddControllers()
+               .AddApplicationPart(typeof(TestSetup).Assembly);
+        WebApplication server = builder.Build();
+        server.UseMiddleware<ErrorHandlerMiddleware>();
+        server.Use((context, next) => {
+            prepare?.Invoke(context.Response);
+            return next(context);
+        });
+        server.MapControllers();
+        await server.StartAsync();
+        return server;
+    }
+
+    internal static async Task<WebApplication> CreateUpstreamServer(RequestDelegate answer) {
+        WebApplication server = CreateBuilder(null).Build();
+        server.Run(answer);
         await server.StartAsync();
         return server;
     }

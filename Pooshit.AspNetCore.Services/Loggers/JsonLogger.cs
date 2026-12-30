@@ -27,23 +27,23 @@ public class JsonLogger : ILogger {
             return;
 
         if (exception is LogException logException) {
-            Console.WriteLine(Json.Json.WriteString(new Dictionary<string, object> {
-                                                                                       ["severity"] = levels[(int)logLevel],
-                                                                                       ["time"] = DateTime.UtcNow,
-                                                                                       ["module"] = category,
-                                                                                       ["message"] = formatter(state, null),
-                                                                                       ["error"] = logException.ErrorStructure,
-                                                                                       ["exception"] = logException.InnerException?.ToString()
-                                                                                   }));
+            Console.WriteLine(LogLine.Format(new Dictionary<string, object> {
+                                                                                ["severity"] = levels[(int)logLevel],
+                                                                                ["time"] = DateTime.UtcNow,
+                                                                                ["module"] = category,
+                                                                                ["message"] = formatter(state, null),
+                                                                                ["error"] = logException.ErrorStructure,
+                                                                                ["exception"] = logException.InnerException?.ToString()
+                                                                            }));
         }
         else {
-            Console.WriteLine(Json.Json.WriteString(new Dictionary<string, object> {
-                                                                                       ["severity"] = levels[(int)logLevel],
-                                                                                       ["time"] = DateTime.UtcNow,
-                                                                                       ["module"] = category,
-                                                                                       ["message"] = formatter(state, null),
-                                                                                       ["exception"] = exception?.ToString()
-                                                                                   }));
+            Console.WriteLine(LogLine.Format(new Dictionary<string, object> {
+                                                                                ["severity"] = levels[(int)logLevel],
+                                                                                ["time"] = DateTime.UtcNow,
+                                                                                ["module"] = category,
+                                                                                ["message"] = formatter(state, null),
+                                                                                ["exception"] = exception?.ToString()
+                                                                            }));
         }
     }
 

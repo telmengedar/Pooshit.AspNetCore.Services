@@ -22,7 +22,7 @@ public class JsonTaskLogger : ILogger {
     }
 
     static void LogMessage(Dictionary<string, object> message) {
-        Console.WriteLine(Json.Json.WriteString(message));
+        Console.WriteLine(LogLine.Format(message));
     }
     
     /// <inheritdoc />

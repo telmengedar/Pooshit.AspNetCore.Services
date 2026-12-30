@@ -41,13 +41,14 @@ public class ErrorHandlerCollection : IErrorHandlerCollection {
     }
 
     async Task DefaultErrorHandler(Exception error, HttpResponse response, bool responseavailable) {
-        logger.LogError(error, "Unhandled exception encountered");
+        string errorId = response.HttpContext.TraceIdentifier;
+        logger.LogError(error, "Unhandled exception encountered, errorId={ErrorId}", errorId);
 
         if (responseavailable) {
             response.StatusCode = 500;
             response.ContentType = "application/json";
             await using StreamWriter writer = new(response.Body);
-            await Json.Json.WriteAsync(new ErrorResponse(DefaultErrorCodes.Unhandled, error.Message), writer, JsonOptions.RestApi);
+            await Json.Json.WriteAsync(new ErrorResponse(DefaultErrorCodes.Unhandled, $"An unexpected error occurred. Error id: {errorId}"), writer, JsonOptions.RestApi);
         }
     }
 }
